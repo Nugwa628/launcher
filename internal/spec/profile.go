@@ -28,10 +28,13 @@ type Profile struct {
 	Recommended *Recommended `json:"recommended,omitempty"`
 	Launch      Launch       `json:"launch,omitempty"`
 	Auth        *Auth        `json:"auth,omitempty"`
-	Report      Report       `json:"report,omitempty"`
-	News        string       `json:"news,omitempty"`
-	Ladder      string       `json:"ladder,omitempty"`
-	Signing     *Signing     `json:"signing,omitempty"`
+	// D2R is set for a server played with a Diablo II: Resurrected client
+	// rather than Game.exe.
+	D2R     *D2R     `json:"d2r,omitempty"`
+	Report  Report   `json:"report,omitempty"`
+	News    string   `json:"news,omitempty"`
+	Ladder  string   `json:"ladder,omitempty"`
+	Signing *Signing `json:"signing,omitempty"`
 }
 
 // Links are opened in the player's browser, as buttons on the server's launch
@@ -238,6 +241,19 @@ type Auth struct {
 	Protocol int `json:"protocol,omitempty"`
 }
 
+// D2R is a server played with a Diablo II: Resurrected client: launch.exe is
+// that client, shipped by the server's manifests like any other file. It
+// reads its art from the player's own D2R install, signs in to the realm
+// with a ticket from auth, and, for a mod, reads the mod's tables from the
+// archive another server's install holds. See docs/SPEC.md section 7.3.
+type D2R struct {
+	// ModServer is the id of the server whose folder holds the mod's
+	// archive, such as the same mod's Game.exe profile.
+	ModServer string `json:"modServer,omitempty"`
+	// ModArchive is the archive's path inside ModServer's folder.
+	ModArchive string `json:"modArchive,omitempty"`
+}
+
 // Report is what the server wants in a bug report beyond the launcher's own
 // logs and the game's crash logs.
 type Report struct {
@@ -440,6 +456,7 @@ func (p *Profile) check() error {
 	}
 
 	p.checkRecommended(&problems)
+	p.checkD2R(&problems)
 
 	if _, err := p.ManifestKeys(); err != nil {
 		problems.add("signing: %v", err)
@@ -522,6 +539,50 @@ func (p *Profile) checkRecommended(problems *Problems) {
 
 	if max := p.Launch.InstanceLimit(); r.Instances > max {
 		problems.add("recommended.instances: %d is more than launch.maxInstances (%d)", r.Instances, max)
+	}
+}
+
+// checkD2R holds a D2R client server to what its launch can do: one window,
+// signed in by ticket, with nothing for Game.exe.
+func (p *Profile) checkD2R(problems *Problems) {
+	d := p.D2R
+	if d == nil {
+		return
+	}
+
+	if p.Auth == nil {
+		problems.add("d2r: the client signs in with a ticket from the server's login service, so auth is required")
+	}
+	if p.Launch.Exe == "" {
+		problems.add("d2r: launch.exe must name the client, such as d2r-client.exe")
+	}
+	if len(p.Launch.DefaultFlags) > 0 || len(p.Launch.AllowedFlags) > 0 {
+		problems.add("d2r: launch flags are Game.exe's, so launch.defaultFlags and launch.allowedFlags must be empty")
+	}
+	if p.Launch.InstanceLimit() > 1 {
+		problems.add("d2r: the client runs one window, so launch.maxInstances must be 1")
+	}
+	for _, c := range p.Components {
+		if len(c.Flags) > 0 {
+			problems.add("d2r: component %q has launch flags, which are Game.exe's", c.ID)
+		}
+	}
+	if p.Game.BaseArchives != "parent" {
+		problems.add("d2r: the client reads no Diablo II archives from its own folder, so game.baseArchives must be parent")
+	}
+	if len(p.Game.BaseFiles) > 0 {
+		problems.add("d2r: game.baseFiles must be empty")
+	}
+
+	switch {
+	case (d.ModServer == "") != (d.ModArchive == ""):
+		problems.add("d2r: modServer and modArchive go together")
+	case d.ModServer == p.ID:
+		problems.add("d2r: modServer is another server's id, not this one's")
+	case d.ModArchive != "":
+		if err := paths.Check(d.ModArchive); err != nil {
+			problems.add("d2r.modArchive: %v", err)
+		}
 	}
 }
 

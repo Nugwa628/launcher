@@ -14,3 +14,7 @@ validate against the schemas in [`schema/`](../schema) but are **not live**:
 - `report-relay/` is a bug report endpoint (SPEC 3.4) as a Cloudflare
   Worker that posts reports to a Discord channel. Unlike the rest, it is
   meant to be deployed as it is.
+- `hellforged-d2r.json` is a test profile for Hellforged's Diablo II:
+  Resurrected client (SPEC 7.3), added from a `diablo2org://add` link
+  rather than listed. Its manifest URL is a placeholder until the client's
+  release is published there.

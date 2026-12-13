@@ -786,6 +786,74 @@ The launcher then:
 The game side (logging on with the ticket, the tunnel) is the server's own
 game code; the launcher only hands the login over.
 
+### 7.3 Servers played with a Diablo II: Resurrected client
+
+A server may be played with a client built on Diablo II: Resurrected rather
+than `Game.exe`. The client is the server's own program, shipped by its
+manifests like any other file; it reads its art from the player's own D2R
+install, which the launcher never changes, and signs in to the realm with a
+ticket from `auth`. A mod's client may also read the mod's game tables from
+the archive another server's install holds, such as the same mod's
+`Game.exe` profile:
+
+```jsonc
+"game":   { "version": "1.14d", "baseArchives": "parent" },
+"launch": { "exe": "d2r-client.exe", "maxInstances": 1, "setGateways": false },
+"auth":   { "type": "authd", "url": "https://hf-api.diablo2.org", "realm": "hf-realm.diablo2.org", "tunnel": "wss://hf-relay.diablo2.org" },
+"d2r":    { "modServer": "hellforged", "modArchive": "hellforged.mpq" }
+```
+
+- **`d2r`** marks the server as one. `modServer` (a server id) and
+  `modArchive` (a path in that server's folder) go together, and may both be
+  left out for a client that plays with D2R's own tables.
+- **`launch.exe`** is required and names the client. It runs one window, so
+  `launch.maxInstances` is 1, and Game.exe's flags don't apply: no
+  `launch.defaultFlags`, `launch.allowedFlags` or component `flags`.
+- **`auth`** is required: the client only signs in with a ticket.
+- **`game.baseArchives`** must be `parent` and `game.baseFiles` empty, as the
+  client reads no Diablo II archives from its own folder. The player still
+  needs a Diablo II folder, which holds the server's folder as usual.
+
+D2R runs on Windows only. On macOS and Linux the server is shown, and can be
+installed, but Play says it needs Windows. On Windows:
+
+1. **Settings, General** shows a **Diablo II: Resurrected folder** once one
+   of the player's servers needs it. The launcher fills it in from Battle.net's
+   install (the registry's `Uninstall\Diablo II Resurrected` `InstallLocation`,
+   then `Program Files (x86)\Diablo II Resurrected`), or the player chooses
+   it. A folder counts when it holds `D2R.exe`, its `Data` folder and
+   `.build.info`.
+2. Until that folder is set and, with `modServer`, that server is installed
+   (its `modArchive` exists), the launch page says what is missing in place
+   of Play.
+3. The login is `modServer`'s when that server logs in through the same
+   `auth.url`, so the player logs in once for both; otherwise the server's
+   own.
+4. **Play** asks for a fresh ticket, then starts
+   `<exe> realm --server <auth.realm> --ticket-stdin` from the server's folder,
+   without a console window, and writes the account and the ticket to its
+   standard input, one line each, then closes it. Nothing goes on the command
+   line, and no registry value is written. Its environment gets:
+
+   | Variable | Value |
+   |---|---|
+   | `D2R_GAME` | The player's D2R folder. |
+   | `D2R_MOD_MPQ` | `<Diablo II>\<modServer>\<modArchive>`, or `0` without a mod. |
+   | `D2R_CLASSIC_DIR` | `<Diablo II>\<modServer>`, with a mod. |
+   | `D2R_TUNNEL_URL`, `D2R_TUNNEL_TOKEN` | `auth.tunnel` and the login's tunnel token, when both are there. |
+   | `D2R_CLIENT_CHECKED_WINDOW1300` | `1`. |
+
+   `D2R_REALM_PASSWORD`, `D2R_REALM_GAME_PASSWORD` and the `D2R_TUNNEL`
+   variables of the launcher's own environment are dropped first, as are
+   the login variables of section 7.2. The client's output goes to `d2r-client.log` in the server's
+   folder, replaced on each start.
+5. One client runs at a time; Play while it runs says so. It runs alongside
+   any `Game.exe` boxes, of `modServer` or any other server. There is no
+   crash report and no fresh-ticket link for the client.
+
+A launcher older than this section refuses a profile with `d2r`, as the
+schema allows no fields it doesn't know.
+
 ## 8. Registry
 
 Diablo II reads its Battle.net settings from the current user's registry.

@@ -430,6 +430,21 @@
         }
       }
     },
+    "d2r": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The server is played with a Diablo II: Resurrected client instead of Game.exe: launch.exe is that client, started with the player's own D2R install and the realm login from auth (docs/SPEC.md section 7.3).",
+      "properties": {
+        "modServer": {
+          "description": "The id of the server whose install holds the mod's archive, such as the same mod's Game.exe profile. The player installs it too.",
+          "$ref": "#/$defs/id"
+        },
+        "modArchive": {
+          "description": "The mod's archive, a path inside modServer's folder, handed to the client as D2R_MOD_MPQ.",
+          "$ref": "#/$defs/relativePath"
+        }
+      }
+    },
     "report": {
       "type": "object",
       "additionalProperties": false,

@@ -1,0 +1,72 @@
+{
+  "$schema": "https://diablo2.org/schema/server-profile/1.json",
+  "schema": 1,
+  "id": "hellforged-d2r",
+  "name": "Hellforged D2R (test)",
+  "summary": "Test build: Hellforged's realm in a Diablo II: Resurrected client. Needs your own D2R install and the Hellforged install.",
+  "version": 1,
+  "hosts": [
+    "hf-files.diablo2.org",
+    "hf-api.diablo2.org",
+    "hf-relay.diablo2.org"
+  ],
+  "game": {
+    "version": "1.14d",
+    "baseArchives": "parent"
+  },
+  "gateways": [
+    {
+      "name": "Hellforged",
+      "host": "hf-realm.diablo2.org",
+      "realm": "Hellforged"
+    }
+  ],
+  "channels": [
+    {
+      "id": "beta",
+      "name": "Beta",
+      "manifest": "https://hf-files.diablo2.org/d2r/beta/manifest.json"
+    }
+  ],
+  "launch": {
+    "exe": "d2r-client.exe",
+    "maxInstances": 1,
+    "setGateways": false
+  },
+  "auth": {
+    "type": "authd",
+    "url": "https://hf-api.diablo2.org",
+    "realm": "hf-realm.diablo2.org",
+    "tunnel": "wss://hf-relay.diablo2.org",
+    "channel": "beta",
+    "protocol": 3
+  },
+  "d2r": {
+    "modServer": "hellforged",
+    "modArchive": "hellforged.mpq"
+  },
+  "report": {
+    "files": [
+      "d2r-client.log"
+    ]
+  },
+  "links": {
+    "website": "https://hellforged.diablo2.org",
+    "discord": "https://discord.gg/jtBJyHDBxt"
+  },
+  "branding": {
+    "logo": {
+      "url": "https://hf-files.diablo2.org/branding/wordmark-3.png",
+      "sha256": "90c81a366f5bc732664a52d105e688594129ee629c51c4d5cfbecb16b395780f"
+    },
+    "icon": {
+      "url": "https://hf-files.diablo2.org/branding/logo.png",
+      "sha256": "6980dea10c4c744de0ca261a36f60abaa87eaf6ea9b23def2daeec042a6069aa"
+    },
+    "background": {
+      "url": "https://hf-files.diablo2.org/branding/background-2.jpg",
+      "sha256": "2f4e11612a1b4e01f578c2534e6d02a51e80d8a0a80f663146a024944228066e"
+    },
+    "accent": "#e0731f"
+  }
+}
