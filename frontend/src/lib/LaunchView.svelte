@@ -33,10 +33,15 @@
     if (!status.upToDate) {
       return `Update available · ${status.updateFiles} ${status.updateFiles === 1 ? "file" : "files"}, ${bytes(status.updateBytes)}`;
     }
+    // A D2R server without the player's D2R install or its mod's files.
+    if (status.blocked) return status.blocked;
     return "Game is up to date";
   });
 
-  const action = $derived.by((): { label: string; run: () => void } | null => {
+  // The server a blocked D2R server needs installed, when it's one the launcher knows.
+  const needs = $derived(status?.fix === "server" && status.needs ? app.info(status.needs) : undefined);
+
+  const action = $derived.by((): { label: string; run: () => void; disabled?: boolean } | null => {
     if (!app.baseReady)
       return {
         label: "Settings",
@@ -49,6 +54,18 @@
     if (status.error) return { label: "Retry", run: () => data.refresh() };
     if (!status.installed) return { label: "Install", run: () => data.update() };
     if (!status.upToDate) return { label: "Update", run: () => data.update() };
+    if (status.blocked) {
+      if (status.fix === "d2r-folder")
+        return {
+          label: "Settings",
+          run: () => {
+            app.settingsTab = "General";
+            app.settingsOpen = true;
+          },
+        };
+      if (needs) return { label: `Open ${needs.profile?.name ?? needs.id}`, run: () => app.select(needs.id) };
+      return { label: "Play", run: () => {}, disabled: true };
+    }
     if (login?.needed && !login.loggedIn) return { label: "Log in with Discord", run: logIn };
     return { label: "Play", run: () => data.play() };
   });
@@ -233,7 +250,7 @@
 
         <button
           class="title h-12 min-w-56 shrink-0 whitespace-nowrap rounded-[3px] bg-accent px-8 text-[15px] tracking-wide !text-white shadow-[0_0_24px_rgba(0,0,0,0.5)] transition hover:brightness-110 disabled:opacity-60 disabled:hover:brightness-100"
-          disabled={!action || data.busy !== "" || data.checking || loggingIn}
+          disabled={!action || action.disabled || data.busy !== "" || data.checking || loggingIn}
           onclick={() => action?.run()}
         >
           {#if data.busy === "updating"}

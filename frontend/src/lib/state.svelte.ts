@@ -461,6 +461,17 @@ class AppState {
     else this.page = "catalog";
   }
 
+  // The Diablo II: Resurrected folder, for servers played with a D2R client.
+  async chooseD2R() {
+    try {
+      this.overview = await ServerService.ChooseD2R();
+      this.error = "";
+      for (const id of this.favourites) this.server(id).refresh();
+    } catch (err) {
+      this.error = errorText(err);
+    }
+  }
+
   async chooseBase() {
     try {
       this.overview = await ServerService.ChooseBase();

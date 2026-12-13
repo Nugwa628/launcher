@@ -385,6 +385,30 @@
           <p class="border-b border-line py-3 text-[11px] text-date">{app.overview.warning}</p>
         {/if}
 
+        {#if app.overview?.d2r?.needed}
+          {@const d2r = app.overview.d2r}
+          <div class="flex items-center gap-4 border-b border-line py-4">
+            {@render row(
+              "Diablo II: Resurrected folder",
+              !d2r.supported
+                ? "Diablo II: Resurrected runs on Windows only, so servers played with it can't be played here."
+                : d2r.path
+                  ? d2r.error || d2r.path
+                  : "Where Battle.net installed Diablo II: Resurrected, for servers played with a D2R client. It is only read, never changed.",
+              false,
+            )}
+            {#if d2r.supported}
+              <button
+                class="title flex shrink-0 items-center gap-2 rounded-[3px] border border-edge px-4 py-2 text-[12px] hover:border-muted"
+                title="Where Battle.net installed Diablo II: Resurrected. It is only read, never changed."
+                onclick={() => app.chooseD2R()}
+              >
+                <Icon name="folder" size={14} /> {d2r.path ? "Change" : "Choose"}
+              </button>
+            {/if}
+          </div>
+        {/if}
+
         <div class="flex items-center gap-4 border-b border-line py-4">
           {@render row("Box launch delay", "Wait between starting each box, for every server.", false)}
           <select
