@@ -794,6 +794,13 @@ type Status struct {
 	UpdateFiles int    `json:"updateFiles"`
 	UpdateBytes int64  `json:"updateBytes"`
 	Error       string `json:"error"`
+	// Blocked says why Play can't start the server yet though its files may
+	// be in place, such as a D2R server without the player's D2R install.
+	// Fix is what puts it right (FixD2RFolder, FixServer or ""), and Needs
+	// the server to install for FixServer.
+	Blocked string `json:"blocked,omitempty"`
+	Fix     string `json:"fix,omitempty"`
+	Needs   string `json:"needs,omitempty"`
 }
 
 func (m *Manager) serverDir(id string) (string, error) {
@@ -986,12 +993,16 @@ func (m *Manager) Status(ctx context.Context, id string) Status {
 		return Status{Installed: exeErr == nil, Error: err.Error()}
 	}
 
-	return Status{
+	s := Status{
 		Installed:   exeErr == nil,
 		UpToDate:    len(update.Actions) == 0 && len(removal.Actions) == 0 && len(baseTodo) == 0,
 		UpdateFiles: len(update.Actions) + len(removal.Actions) + len(baseTodo),
 		UpdateBytes: update.Bytes,
 	}
+	if p.D2R != nil {
+		s.Blocked, s.Fix, s.Needs = m.d2rBlocked(ctx, p)
+	}
+	return s
 }
 
 // Verify checks every file in a server's folder against its manifests,
@@ -1123,6 +1134,10 @@ func (m *Manager) Play(ctx context.Context, id string) error {
 	base := m.Base()
 	if base == "" {
 		return errors.New("choose your Diablo II folder first")
+	}
+	if p.D2R != nil {
+		// Not Game.exe, and never under Wine.
+		return m.playD2R(ctx, p, id, base)
 	}
 	h := m.wineHost()
 	if h != nil && !h.Ready(ctx) {

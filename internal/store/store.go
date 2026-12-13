@@ -38,6 +38,9 @@ type State struct {
 	// threads to wine.log, for troubleshooting. Off unless the player turns
 	// it on.
 	WineTrace bool `json:"wineTrace,omitempty"`
+	// D2RPath is the player's Diablo II: Resurrected install, for servers
+	// played with a D2R client. It is only read, never changed.
+	D2RPath string `json:"d2rPath,omitempty"`
 }
 
 // Server is what the launcher remembers about one server.

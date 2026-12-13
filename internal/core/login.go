@@ -57,7 +57,7 @@ func (m *Manager) LoginStatus(ctx context.Context, id string) (Login, error) {
 	if err != nil {
 		return Login{}, err
 	}
-	l, err := m.store.Login(id)
+	l, err := m.store.Login(m.loginID(ctx, p, id))
 	if err != nil {
 		return Login{}, err
 	}
@@ -93,19 +93,25 @@ func (m *Manager) LogIn(ctx context.Context, id string, open func(url string) er
 	}
 
 	l := &store.Login{Account: g.Account, Name: g.Name, Refresh: g.Refresh, Service: p.Auth.URL}
+	key := m.loginID(ctx, p, id)
 	m.logins.save.Lock()
 	defer m.logins.save.Unlock()
-	if err := m.store.SetLogin(id, l); err != nil {
+	if err := m.store.SetLogin(key, l); err != nil {
 		return Login{}, err
 	}
 	return loginOf(p, l), nil
 }
 
-// LogOut forgets the server's login.
+// LogOut forgets the server's login, which for a D2R server sharing its mod
+// server's login is that one.
 func (m *Manager) LogOut(id string) error {
+	key := id
+	if p, err := m.Profile(context.Background(), id); err == nil {
+		key = m.loginID(context.Background(), p, id)
+	}
 	m.logins.save.Lock()
 	defer m.logins.save.Unlock()
-	return m.store.SetLogin(id, nil)
+	return m.store.SetLogin(key, nil)
 }
 
 // logins is the manager's state for saved logins.

@@ -70,6 +70,9 @@ type Overview struct {
 	FirstRun bool `json:"firstRun"`
 	// Wine is whether the game runs under Wine here, and if it's ready.
 	Wine core.WineStatus `json:"wine"`
+	// D2R is the Diablo II: Resurrected folder, for servers played with a
+	// D2R client.
+	D2R core.D2RFolder `json:"d2r"`
 }
 
 // Overview loads the base install check and every server. On the first run it
@@ -89,6 +92,8 @@ func (s *ServerService) Overview(ctx context.Context) Overview {
 	if servers != nil {
 		o.Servers = servers
 	}
+	s.m.DetectD2R(o.Servers)
+	o.D2R = s.m.D2RFolder(o.Servers)
 
 	if o.Base != "" {
 		r, warning, err := s.m.CheckBase()
@@ -132,6 +137,21 @@ func (s *ServerService) ChooseBase(ctx context.Context) (Overview, error) {
 		return s.Overview(ctx), logged("choose diablo ii folder", "", err)
 	}
 	slog.Info("diablo ii folder chosen", "dir", dir)
+
+	return s.Overview(ctx), nil
+}
+
+// ChooseD2R lets the player pick their Diablo II: Resurrected folder.
+func (s *ServerService) ChooseD2R(ctx context.Context) (Overview, error) {
+	dir, err := s.host.PickFolder("Choose your Diablo II: Resurrected folder")
+	if err != nil || dir == "" {
+		return s.Overview(ctx), err
+	}
+
+	if err := s.m.SetD2RPath(dir); err != nil {
+		return s.Overview(ctx), logged("choose d2r folder", "", err)
+	}
+	slog.Info("d2r folder chosen", "dir", dir)
 
 	return s.Overview(ctx), nil
 }

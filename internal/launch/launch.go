@@ -52,6 +52,18 @@ type Box struct {
 	// Env is added to the game's environment. It may hold a login ticket, so
 	// it is never logged.
 	Env []string
+	// Drop names variables of the launcher's own environment the game
+	// doesn't get, besides the Game.exe login variables no game inherits.
+	Drop []string
+	// Stdin, when set, is written to the game's standard input, which is
+	// then closed. It may hold a login ticket, so it is never logged.
+	Stdin string
+	// Output, when set, is the file the game's standard output and error go
+	// to, replaced on each start.
+	Output string
+	// NoConsole starts a console program without a console window of its
+	// own, for a game that opens its own window.
+	NoConsole bool
 	// Started, when set, is told the process id once the box has started,
 	// before the Starter returns. A starter that can't tell leaves it be.
 	Started func(pid int)
@@ -469,6 +481,46 @@ func (l *Launcher) Launch(ctx context.Context, base, serverDir string, p *spec.P
 	return nil
 }
 
+// StartAlone starts one box of exe that needs no registry values, such as a
+// D2R client (docs/SPEC.md section 7.3), unless limit boxes of it already run.
+// prepare makes the box just before it starts, once it's sure to, so a
+// single-use login it fetches is never wasted on a box that isn't started.
+// Like Launch, it holds the launch lock, so it never starts at the same time
+// as another server's boxes.
+func (l *Launcher) StartAlone(ctx context.Context, exe string, limit int, prepare func(ctx context.Context) (Box, error)) error {
+	if _, err := os.Stat(exe); err != nil {
+		return fmt.Errorf("%s is not installed: %w", filepath.Base(exe), err)
+	}
+	if limit < 1 {
+		limit = 1
+	}
+
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	indices, err := l.toStart(exe, 1, limit)
+	if err != nil {
+		return err
+	}
+	i := indices[0]
+
+	b, err := prepare(ctx)
+	if err != nil {
+		return err
+	}
+	b.Exe = exe
+	b.Started = func(pid int) { l.track(exe, i, pid) }
+
+	slog.Info("starting box", "box", i+1, "exe", b.Exe, "args", b.Args)
+	if err := l.start(b); err != nil {
+		if b.Exited != nil {
+			b.Exited()
+		}
+		return fmt.Errorf("starting %s: %w", filepath.Base(exe), err)
+	}
+	return nil
+}
+
 // configure writes the registry values listed in docs/SPEC.md section 8.
 func (l *Launcher) configure(base, serverDir string, p *spec.Profile) error {
 	if p.Launch.SetsGateways() {
@@ -545,6 +597,22 @@ func WithoutD2UP(environ []string) []string {
 	out := make([]string, 0, len(environ))
 	for _, kv := range environ {
 		if !strings.HasPrefix(strings.ToUpper(kv), "D2UP_") {
+			out = append(out, kv)
+		}
+	}
+	return out
+}
+
+// Without is environ without the variables named in drop, compared without
+// case as Windows does.
+func Without(environ, drop []string) []string {
+	if len(drop) == 0 {
+		return environ
+	}
+	out := make([]string, 0, len(environ))
+	for _, kv := range environ {
+		name, _, _ := strings.Cut(kv, "=")
+		if !slices.ContainsFunc(drop, func(d string) bool { return strings.EqualFold(d, name) }) {
 			out = append(out, kv)
 		}
 	}

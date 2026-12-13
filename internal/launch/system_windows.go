@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -97,7 +98,24 @@ func StartProcess(b Box) error {
 	cmd.Dir = b.Dir
 	// Every launch: an inherited D2UP_* login never reaches a game; the
 	// box's own login, if any, comes last.
-	cmd.Env = append(WithoutD2UP(os.Environ()), b.Env...)
+	cmd.Env = append(Without(WithoutD2UP(os.Environ()), b.Drop), b.Env...)
+	if b.Stdin != "" {
+		// exec copies it into a pipe and closes the pipe after it.
+		cmd.Stdin = strings.NewReader(b.Stdin)
+	}
+	if b.Output != "" {
+		out, err := os.Create(b.Output)
+		if err != nil {
+			slog.Warn("the game's output can't be kept", "file", b.Output, "err", err)
+		} else {
+			// The game has its own handle once started.
+			defer out.Close()
+			cmd.Stdout, cmd.Stderr = out, out
+		}
+	}
+	if b.NoConsole {
+		cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW}
+	}
 
 	if err := cmd.Start(); err != nil {
 		return err
