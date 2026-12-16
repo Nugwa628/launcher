@@ -112,7 +112,7 @@ const (
 // in place, what fixes it, and the server it needs installed, if that's it.
 func (m *Manager) d2rBlocked(ctx context.Context, p *spec.Profile) (problem, fix, needs string) {
 	if !d2rSupported() {
-		return d2r.ErrUnsupported.Error(), "", ""
+		return m.d2rUnsupported(ctx, p).Error(), "", ""
 	}
 	if err := d2r.Check(m.D2RPath()); err != nil {
 		return err.Error(), FixD2RFolder, ""
@@ -129,6 +129,24 @@ func (m *Manager) d2rBlocked(ctx context.Context, p *spec.Profile) (problem, fix
 	}
 	return fmt.Sprintf("Install %s too: this client plays with %s's game files.", name, name), FixServer, p.D2R.ModServer
 }
+
+// d2rUnsupported is ErrUnsupported in the player's terms: a D2R client of a
+// listed mod server is that server's Resurrected client, and its Legacy one
+// still plays here.
+func (m *Manager) d2rUnsupported(ctx context.Context, p *spec.Profile) error {
+	if p.D2R.ModServer != "" {
+		if mp, err := m.Profile(ctx, p.D2R.ModServer); err == nil {
+			return unsupportedError(fmt.Sprintf("%s using Resurrected can only be played on Windows. Choose Legacy beside Play to play %s here.", mp.Name, mp.Name))
+		}
+	}
+	return d2r.ErrUnsupported
+}
+
+// unsupportedError is d2r.ErrUnsupported with its own wording.
+type unsupportedError string
+
+func (e unsupportedError) Error() string { return string(e) }
+func (e unsupportedError) Unwrap() error { return d2r.ErrUnsupported }
 
 // modArchive is where a D2R server's mod archive is: in its mod server's
 // folder.
@@ -155,7 +173,7 @@ func (m *Manager) loginID(ctx context.Context, p *spec.Profile, id string) strin
 // It needs no registry values, so it runs alongside any Game.exe boxes.
 func (m *Manager) playD2R(ctx context.Context, p *spec.Profile, id, base string) error {
 	if !d2rSupported() {
-		return d2r.ErrUnsupported
+		return m.d2rUnsupported(ctx, p)
 	}
 	if problem, _, _ := m.d2rBlocked(ctx, p); problem != "" {
 		return errors.New(problem)

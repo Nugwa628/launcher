@@ -12,6 +12,11 @@
 
   const profile = $derived(info.profile);
   const status = $derived(data.status);
+
+  // Blocked with nothing the player can do here: only a D2R client off
+  // Windows (every other block comes with a fix).
+  const unplayable = $derived(!!status?.blocked && !status.fix);
+
   const percent = $derived(data.progress && data.progress.total > 0 ? Math.min(100, (data.progress.done / data.progress.total) * 100) : 0);
   const channels = $derived(profile?.channels ?? []);
 
@@ -29,6 +34,9 @@
     if (data.launched) return `${profile?.name ?? "Game"} started`;
     if (!status) return data.checking ? "Checking files…" : "";
     if (status.error) return status.error;
+    // Can't run on this system (a D2R client off Windows): say so before
+    // offering a download that wouldn't play.
+    if (unplayable) return status.blocked;
     if (!status.installed) return `Not installed · ${bytes(status.updateBytes)} to download`;
     if (!status.upToDate) {
       return `Update available · ${status.updateFiles} ${status.updateFiles === 1 ? "file" : "files"}, ${bytes(status.updateBytes)}`;
@@ -58,6 +66,7 @@
       };
     if (!status) return null;
     if (status.error) return { label: "Retry", run: () => data.refresh() };
+    if (unplayable) return null;
     if (!status.installed) return { label: "Install", run: () => data.update() };
     if (!status.upToDate) return { label: "Update", run: () => data.update() };
     if (status.blocked) {
