@@ -136,7 +136,7 @@ func (m *Manager) d2rBlocked(ctx context.Context, p *spec.Profile) (problem, fix
 func (m *Manager) d2rUnsupported(ctx context.Context, p *spec.Profile) error {
 	if p.D2R.ModServer != "" {
 		if mp, err := m.Profile(ctx, p.D2R.ModServer); err == nil {
-			return unsupportedError(fmt.Sprintf("%s using Resurrected can only be played on Windows. Choose Legacy beside Play to play %s here.", mp.Name, mp.Name))
+			return unsupportedError(fmt.Sprintf("%s using Resurrected can only be played on Windows", mp.Name))
 		}
 	}
 	return d2r.ErrUnsupported

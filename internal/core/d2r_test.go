@@ -208,7 +208,7 @@ func TestD2RUnsupported(t *testing.T) {
 	if err := h.m.Update(ctx, "slash-d2r", false, nil); err != nil {
 		t.Fatal(err)
 	}
-	if st := h.m.Status(ctx, "slash-d2r"); st.Blocked != "Slash using Resurrected can only be played on Windows. Choose Legacy beside Play to play Slash here." || st.Fix != "" {
+	if st := h.m.Status(ctx, "slash-d2r"); st.Blocked != "Slash using Resurrected can only be played on Windows" || st.Fix != "" {
 		t.Errorf("status = %+v", st)
 	}
 	if err := h.m.Play(ctx, "slash-d2r"); !errors.Is(err, d2r.ErrUnsupported) {
