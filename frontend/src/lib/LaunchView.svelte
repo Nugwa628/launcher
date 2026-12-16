@@ -41,6 +41,12 @@
   // The server a blocked D2R server needs installed, when it's one the launcher knows.
   const needs = $derived(status?.fix === "server" && status.needs ? app.info(status.needs) : undefined);
 
+  // The Client choice beside Play: the selected server's own game and the
+  // other clients listed for it (AppState.clientsOf), such as a D2R client.
+  const parent = $derived(app.selected);
+  const clients = $derived(app.clientsOf(parent).filter((s) => s.profile));
+  const clientName = (s: { profile?: { d2r?: unknown } | null }) => (s.profile?.d2r ? "Resurrected" : "Legacy");
+
   const action = $derived.by((): { label: string; run: () => void; disabled?: boolean } | null => {
     if (!app.baseReady)
       return {
@@ -63,6 +69,9 @@
             app.settingsOpen = true;
           },
         };
+      // The client's own server, shown here as Legacy: switch to it to install.
+      if (needs && needs.id === parent && info.id !== parent)
+        return { label: `Install ${needs.profile?.name ?? needs.id} first`, run: () => app.setClient(parent, parent) };
       if (needs) return { label: `Open ${needs.profile?.name ?? needs.id}`, run: () => app.select(needs.id) };
       return { label: "Play", run: () => {}, disabled: true };
     }
@@ -233,6 +242,24 @@
             </p>
           {/if}
         </div>
+
+        {#if clients.length}
+          <select
+            class="h-12 w-40 shrink-0 rounded-[3px] border border-edge bg-panel px-3 text-[12px] font-bold text-title"
+            aria-label="Client"
+            title="Which game client to play with"
+            value={info.id}
+            disabled={data.busy !== "" || loggingIn}
+            onchange={(e) => app.setClient(parent, e.currentTarget.value)}
+          >
+            {#if app.current}
+              <option value={parent}>{clientName(app.current)}</option>
+            {/if}
+            {#each clients as c (c.id)}
+              <option value={c.id}>{clients.length > 1 ? (c.profile?.name ?? c.id) : clientName(c)}</option>
+            {/each}
+          </select>
+        {/if}
 
         {#if channels.length > 1 && data.choices}
           <select

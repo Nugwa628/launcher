@@ -851,6 +851,13 @@ installed, but Play says it needs Windows. On Windows:
    any `Game.exe` boxes, of `modServer` or any other server. There is no
    crash report and no fresh-ticket link for the client.
 
+When the listing holds both a D2R server and its `modServer`, the launcher
+folds them into one: the server list shows only `modServer`, and its launch
+page has a **Client** choice beside Play, **Legacy** (the server's own
+`Game.exe`) or **Resurrected** (the D2R server; its profile name when there
+are several). The choice is kept per server. Opening the D2R server by id,
+such as from a pinned slot or a link, opens `modServer` with it chosen.
+
 A launcher older than this section refuses a profile with `d2r`, as the
 schema allows no fields it doesn't know.
 

@@ -31,6 +31,17 @@ function remembered(): string {
   }
 }
 
+// The client chosen for each server with more than one (AppState.clientFor).
+const clientsKey = "clients";
+
+function rememberedClients(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(clientsKey) ?? "{}") ?? {};
+  } catch {
+    return {};
+  }
+}
+
 function remember(id: string) {
   try {
     localStorage.setItem(lastServerKey, id);
@@ -188,6 +199,9 @@ class AppState {
   // A diablo2org:// link waiting for the player to agree to it.
   link = $state<LinkRequest | null>(null);
 
+  // The client chosen per server: the server's own id, or one of clientsOf.
+  clients = $state<Record<string, string>>(rememberedClients());
+
   private data = new Map<string, ServerData>();
 
   constructor() {
@@ -280,6 +294,41 @@ class AppState {
     return !!o && o.base !== "" && !o.baseError && (o.report?.missing ?? []).length === 0;
   }
 
+  // A listed D2R server (docs/SPEC.md 7.3) whose modServer is also listed is
+  // another client of that server: its launch page offers it as a Client
+  // choice beside Play, and the server list doesn't show it on its own.
+  clientsOf(id: string): ServerInfo[] {
+    return this.servers.filter((s) => s.id !== id && s.profile?.d2r?.modServer === id);
+  }
+
+  folded(s: ServerInfo): boolean {
+    const mod = s.profile?.d2r?.modServer;
+    return !!mod && mod !== s.id && !!this.info(mod)?.profile;
+  }
+
+  // The server whose files and Play the launch page of id shows: id itself,
+  // or the client chosen for it.
+  clientFor(id: string): string {
+    const c = this.clients[id];
+    return c && this.clientsOf(id).some((s) => s.id === c && s.profile) ? c : id;
+  }
+
+  setClient(id: string, client: string) {
+    this.rememberClient(id, client);
+    const shown = this.clientFor(id);
+    if (!this.warmed.has(shown)) this.warm(shown);
+    else this.server(shown).refresh();
+  }
+
+  private rememberClient(id: string, client: string) {
+    this.clients = { ...this.clients, [id]: client };
+    try {
+      localStorage.setItem(clientsKey, JSON.stringify(this.clients));
+    } catch {
+      // Not remembering is fine.
+    }
+  }
+
   info(id: string): ServerInfo | undefined {
     return this.servers.find((s) => s.id === id);
   }
@@ -318,7 +367,10 @@ class AppState {
     }
 
     // Warm every pinned server so switching is instant.
-    for (const id of this.favourites) this.warm(id);
+    for (const id of this.favourites) {
+      this.warm(id);
+      if (this.clientFor(id) !== id) this.warm(this.clientFor(id));
+    }
 
     ServerService.CheckForUpdate().then((r) => (this.update = r ?? null));
     this.checkLink();
@@ -337,16 +389,24 @@ class AppState {
   }
 
   select(id: string) {
+    // Another client of a listed server opens as that server, with it chosen.
+    const s = this.info(id);
+    if (s && this.folded(s)) {
+      const mod = s.profile!.d2r!.modServer!;
+      this.rememberClient(mod, id);
+      id = mod;
+    }
     this.selected = id;
     remember(id);
     if (this.page !== "launch" && this.page !== "ladder") this.page = "launch";
 
-    const d = this.server(id);
-    if (!this.warmed.has(id)) {
-      this.warm(id);
-    } else {
-      // Already shown once: refresh quietly behind the cached view.
-      d.refresh();
+    for (const shown of new Set([id, this.clientFor(id)])) {
+      if (!this.warmed.has(shown)) {
+        this.warm(shown);
+      } else {
+        // Already shown once: refresh quietly behind the cached view.
+        this.server(shown).refresh();
+      }
     }
   }
 

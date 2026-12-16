@@ -96,11 +96,12 @@
           </div>
         </div>
       {:else if app.current?.profile}
-        {#key app.selected}
+        {#key `${app.selected} ${app.clientFor(app.selected)}`}
           {#if app.page === "ladder"}
             <LadderView data={app.server(app.selected)} />
           {:else}
-            <LaunchView info={app.current} data={app.server(app.selected)} />
+            {@const shown = app.clientFor(app.selected)}
+            <LaunchView info={app.info(shown) ?? app.current} data={app.server(shown)} />
           {/if}
         {/key}
       {:else if app.current?.error}

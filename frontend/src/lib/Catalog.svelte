@@ -45,7 +45,7 @@
   {/if}
 
   <ul class="mt-6 grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">
-    {#each app.servers as s (s.id)}
+    {#each app.servers.filter((s) => !app.folded(s)) as s (s.id)}
       {@const pinned = app.favourites.includes(s.id)}
       {@const data = app.server(s.id)}
       <li class="flex flex-col rounded border border-line bg-panel/90 p-4">
