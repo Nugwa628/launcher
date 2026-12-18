@@ -190,3 +190,69 @@ func TestBoxRefusesOddLogins(t *testing.T) {
 		t.Errorf("realm with a port: %v", err)
 	}
 }
+
+func TestResolve(t *testing.T) {
+	root := t.TempDir()
+	game := fakeInstall(t, filepath.Join(root, "steamapps", "common", "Diablo II Resurrected"))
+
+	// The install itself, and folders up to two above it.
+	for _, dir := range []string{game, filepath.Join(root, "steamapps", "common"), filepath.Join(root, "steamapps")} {
+		if got, err := Resolve(dir); err != nil || got != game {
+			t.Errorf("Resolve(%s) = %q, %v; want %q", dir, got, err, game)
+		}
+	}
+	// Three folders above is too far: the folder's own error.
+	if got, err := Resolve(root); err == nil || !strings.Contains(err.Error(), "has no D2R.exe") || got != root {
+		t.Errorf("Resolve(root) = %q, %v", got, err)
+	}
+	if _, err := Resolve(""); err != ErrNoFolder {
+		t.Errorf("Resolve(\"\") = %v", err)
+	}
+	// A subfolder named Data is the game's storage, never searched.
+	other := t.TempDir()
+	fakeInstall(t, filepath.Join(other, "Data", "nested"))
+	if _, err := Resolve(other); err == nil {
+		t.Error("found an install under Data")
+	}
+}
+
+func TestSteamGames(t *testing.T) {
+	steam := t.TempDir()
+	lib := t.TempDir()
+	// Steam's own folder lists a second library, escaped as Steam writes it.
+	vdf := "\"libraryfolders\"\n{\n\t\"0\"\n\t{\n\t\t\"path\"\t\t\"" + strings.ReplaceAll(steam, `\`, `\\`) + "\"\n\t}\n\t\"1\"\n\t{\n\t\t\"path\"\t\t\"" + strings.ReplaceAll(lib, `\`, `\\`) + "\"\n\t\t\"apps\"\n\t\t{\n\t\t\t\"" + SteamApp + "\"\t\t\"12345\"\n\t\t}\n\t}\n}\n"
+	os.MkdirAll(filepath.Join(steam, "steamapps"), 0o755)
+	if err := os.WriteFile(filepath.Join(steam, "steamapps", "libraryfolders.vdf"), []byte(vdf), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// The app's manifest in the second library names its folder.
+	os.MkdirAll(filepath.Join(lib, "steamapps"), 0o755)
+	acf := "\"AppState\"\n{\n\t\"appid\"\t\t\"" + SteamApp + "\"\n\t\"installdir\"\t\t\"D2R Infernal\"\n}\n"
+	if err := os.WriteFile(filepath.Join(lib, "steamapps", "appmanifest_"+SteamApp+".acf"), []byte(acf), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	game := fakeInstall(t, filepath.Join(lib, "steamapps", "common", "D2R Infernal"))
+
+	got := steamGames([]string{steam, ""})
+	if !slices.Contains(got, game) {
+		t.Errorf("steamGames = %q, want %q in it", got, game)
+	}
+	if dir := detect(got); dir != game {
+		t.Errorf("detect = %q, want %q", dir, game)
+	}
+
+	// No manifest: the Diablo II folders of steamapps\common.
+	os.Remove(filepath.Join(lib, "steamapps", "appmanifest_"+SteamApp+".acf"))
+	globbed := fakeInstall(t, filepath.Join(lib, "steamapps", "common", "Diablo II Resurrected"))
+	if got := steamGames([]string{steam}); !slices.Contains(got, globbed) {
+		t.Errorf("steamGames without manifest = %q", got)
+	}
+}
+
+func TestVDFValues(t *testing.T) {
+	text := "\"x\"\n{\n\t\"path\"\t\t\"C:\\\\Program Files (x86)\\\\Steam\"\n\t\"Path\" \"D:\\\\Games\"\n\t\"other\"\t\"y\"\n}"
+	want := []string{`C:\Program Files (x86)\Steam`, `D:\Games`}
+	if got := vdfValues(text, "path"); !slices.Equal(got, want) {
+		t.Errorf("vdfValues = %q, want %q", got, want)
+	}
+}

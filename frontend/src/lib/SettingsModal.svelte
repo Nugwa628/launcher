@@ -394,13 +394,13 @@
                 ? "Diablo II: Resurrected runs on Windows only, so servers played with it can't be played here."
                 : d2r.path
                   ? d2r.error || d2r.path
-                  : "Where Battle.net installed Diablo II: Resurrected, for servers played with a D2R client. It is only read, never changed.",
+                  : "Where Diablo II: Resurrected is installed, by Battle.net or Steam, for servers played with a D2R client. It is only read, never changed.",
               false,
             )}
             {#if d2r.supported}
               <button
                 class="title flex shrink-0 items-center gap-2 rounded-[3px] border border-edge px-4 py-2 text-[12px] hover:border-muted"
-                title="Where Battle.net installed Diablo II: Resurrected. It is only read, never changed."
+                title="Where Diablo II: Resurrected is installed, by Battle.net or Steam. It is only read, never changed."
                 onclick={() => app.chooseD2R()}
               >
                 <Icon name="folder" size={14} /> {d2r.path ? "Change" : "Choose"}

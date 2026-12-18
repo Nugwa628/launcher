@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strings"
 
 	"github.com/diablo2org/launcher/internal/launch"
 )
@@ -23,6 +24,10 @@ const Exe = "D2R.exe"
 
 // FolderName is the folder Battle.net installs D2R into by default.
 const FolderName = "Diablo II Resurrected"
+
+// SteamApp is D2R's Steam app id (Diablo II: Resurrected – Infernal
+// Edition): Steam installs it under a library's steamapps\common.
+const SteamApp = "2536520"
 
 // ErrUnsupported is a D2R server on macOS or Linux: Diablo II: Resurrected
 // and the clients built on it run on Windows only.
@@ -48,7 +53,7 @@ func Check(dir string) error {
 		return fmt.Errorf("the Diablo II: Resurrected folder %s doesn't exist", dir)
 	}
 	if fi, err := os.Stat(filepath.Join(dir, Exe)); err != nil || fi.IsDir() {
-		return fmt.Errorf("%s has no %s: choose the folder Battle.net installed Diablo II: Resurrected in", dir, Exe)
+		return fmt.Errorf("%s has no %s: choose the folder Diablo II: Resurrected is installed in (Battle.net or Steam)", dir, Exe)
 	}
 	if fi, err := os.Stat(filepath.Join(dir, "Data")); err != nil || !fi.IsDir() {
 		return fmt.Errorf("%s has no Data folder: repair Diablo II: Resurrected in Battle.net, or choose another folder", dir)
@@ -58,6 +63,95 @@ func Check(dir string) error {
 	}
 	return nil
 }
+
+// searchDepth is how many folders down Resolve looks for the install under
+// the folder the player chose.
+const searchDepth = 2
+
+// Resolve returns the D2R install at dir or, when dir isn't one, the first
+// install up to two folders below it (a Steam library, steamapps\common, or
+// a parent of the game's folder), so choosing a folder near the game still
+// works. When there is none it returns dir's own Check error.
+func Resolve(dir string) (string, error) {
+	err := Check(dir)
+	if err == nil || dir == "" {
+		return dir, err
+	}
+	if found := search(dir, searchDepth); found != "" {
+		return found, nil
+	}
+	return dir, err
+}
+
+// search looks breadth-first, depth folders down from dir, for a folder that
+// passes Check, skipping the game's own Data folder.
+func search(dir string, depth int) string {
+	level := []string{dir}
+	for ; depth > 0 && len(level) > 0; depth-- {
+		var next []string
+		for _, d := range level {
+			entries, err := os.ReadDir(d)
+			if err != nil {
+				continue
+			}
+			for _, e := range entries {
+				if !e.IsDir() || strings.EqualFold(e.Name(), "Data") {
+					continue
+				}
+				sub := filepath.Join(d, e.Name())
+				if Check(sub) == nil {
+					return sub
+				}
+				next = append(next, sub)
+			}
+		}
+		level = next
+	}
+	return ""
+}
+
+// steamGames is where Steam may have installed D2R: in each library of
+// steamRoots (Steam's own folder and the libraries its libraryfolders.vdf
+// lists), the folder the app's manifest names, else steamapps\common's
+// Diablo II folders.
+func steamGames(steamRoots []string) []string {
+	var libs []string
+	for _, root := range steamRoots {
+		if root == "" {
+			continue
+		}
+		libs = append(libs, root)
+		if b, err := os.ReadFile(filepath.Join(root, "steamapps", "libraryfolders.vdf")); err == nil {
+			libs = append(libs, vdfValues(string(b), "path")...)
+		}
+	}
+	var out []string
+	for _, lib := range libs {
+		common := filepath.Join(lib, "steamapps", "common")
+		if b, err := os.ReadFile(filepath.Join(lib, "steamapps", "appmanifest_"+SteamApp+".acf")); err == nil {
+			for _, dir := range vdfValues(string(b), "installdir") {
+				out = append(out, filepath.Join(common, dir))
+			}
+		}
+		if m, err := filepath.Glob(filepath.Join(common, "Diablo II*")); err == nil {
+			out = append(out, m...)
+		}
+	}
+	return out
+}
+
+// vdfValues returns every value of key in a Steam VDF text, unescaped.
+func vdfValues(text, key string) []string {
+	var out []string
+	for _, m := range vdfPair.FindAllStringSubmatch(text, -1) {
+		if strings.EqualFold(m[1], key) {
+			out = append(out, strings.ReplaceAll(m[2], `\\`, `\`))
+		}
+	}
+	return out
+}
+
+var vdfPair = regexp.MustCompile(`"([^"]+)"[ \t]+"((?:[^"\\]|\\.)*)"`)
 
 // candidates is where D2R may be installed, in order: the install locations
 // the registry records, then the default folders under Program Files. getenv
@@ -87,16 +181,17 @@ func candidates(registered []string, getenv func(string) string) []string {
 	return out
 }
 
-// Detect returns the first D2R install that passes Check, from the registry
-// and the default folders, or "" when there is none.
+// Detect returns the first D2R install, from the registry (Battle.net's and
+// Steam's), the default folders and Steam's libraries, or "" when there is
+// none.
 func Detect() string {
-	return detect(candidates(registryInstalls(), os.Getenv))
+	return detect(candidates(append(registryInstalls(), steamGames(steamRoots())...), os.Getenv))
 }
 
 func detect(dirs []string) string {
 	for _, dir := range dirs {
-		if Check(dir) == nil {
-			return dir
+		if found, err := Resolve(dir); err == nil {
+			return found
 		}
 	}
 	return ""

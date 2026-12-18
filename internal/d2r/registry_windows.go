@@ -15,6 +15,9 @@ func registryInstalls() []string {
 		{`SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\` + FolderName, "InstallLocation"},
 		{`SOFTWARE\WOW6432Node\Blizzard Entertainment\` + FolderName, "InstallPath"},
 		{`SOFTWARE\Blizzard Entertainment\` + FolderName, "InstallPath"},
+		// Steam's install of D2R.
+		{`SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Steam App ` + SteamApp, "InstallLocation"},
+		{`SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App ` + SteamApp, "InstallLocation"},
 	}
 
 	var out []string
@@ -29,6 +32,32 @@ func registryInstalls() []string {
 			if err == nil && v != "" {
 				out = append(out, v)
 			}
+		}
+	}
+	return out
+}
+
+// steamRoots is where the registry says Steam is installed: its libraries
+// are listed in its own folder.
+func steamRoots() []string {
+	keys := []struct {
+		root        registry.Key
+		path, value string
+	}{
+		{registry.CURRENT_USER, `SOFTWARE\Valve\Steam`, "SteamPath"},
+		{registry.LOCAL_MACHINE, `SOFTWARE\WOW6432Node\Valve\Steam`, "InstallPath"},
+		{registry.LOCAL_MACHINE, `SOFTWARE\Valve\Steam`, "InstallPath"},
+	}
+	var out []string
+	for _, k := range keys {
+		key, err := registry.OpenKey(k.root, k.path, registry.QUERY_VALUE)
+		if err != nil {
+			continue
+		}
+		v, _, err := key.GetStringValue(k.value)
+		key.Close()
+		if err == nil && v != "" {
+			out = append(out, v)
 		}
 	}
 	return out

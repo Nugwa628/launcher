@@ -6,3 +6,8 @@ package d2r
 func registryInstalls() []string {
 	return nil
 }
+
+// steamRoots finds nothing outside Windows.
+func steamRoots() []string {
+	return nil
+}

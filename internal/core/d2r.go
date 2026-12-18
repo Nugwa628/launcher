@@ -45,8 +45,11 @@ func (m *Manager) D2RPath() string {
 }
 
 // SetD2RPath changes the Diablo II: Resurrected folder after checking it.
+// A folder near the install (a Steam library or the game's parent folder)
+// is taken as the install below it.
 func (m *Manager) SetD2RPath(dir string) error {
-	if err := d2r.Check(dir); err != nil {
+	dir, err := d2r.Resolve(dir)
+	if err != nil {
 		return err
 	}
 
@@ -57,7 +60,7 @@ func (m *Manager) SetD2RPath(dir string) error {
 }
 
 // DetectD2R fills in the Diablo II: Resurrected folder from Battle.net's
-// install, when the player hasn't chosen one and a server needs it.
+// or Steam's install, when the player hasn't chosen one and a server needs it.
 func (m *Manager) DetectD2R(servers []ServerInfo) {
 	if !d2rSupported() || !needsD2R(servers) || m.D2RPath() != "" {
 		return

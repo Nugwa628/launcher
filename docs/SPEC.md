@@ -820,9 +820,12 @@ installed, but Play says it needs Windows. On Windows:
 1. **Settings, General** shows a **Diablo II: Resurrected folder** once one
    of the player's servers needs it. The launcher fills it in from Battle.net's
    install (the registry's `Uninstall\Diablo II Resurrected` `InstallLocation`,
-   then `Program Files (x86)\Diablo II Resurrected`), or the player chooses
-   it. A folder counts when it holds `D2R.exe`, its `Data` folder and
-   `.build.info`.
+   then `Program Files (x86)\Diablo II Resurrected`) or Steam's (the
+   registry's `Uninstall\Steam App 2536520`, then each Steam library's
+   `steamapps\common` folder that its `appmanifest_2536520.acf` names), or the
+   player chooses it. A folder counts when it holds `D2R.exe`, its `Data`
+   folder and `.build.info`; a chosen folder that doesn't is searched up to
+   two folders down for one that does (a Steam library, `steamapps\common`).
 2. Until that folder is set and, with `modServer`, that server is installed
    (its `modArchive` exists), the launch page says what is missing in place
    of Play.
