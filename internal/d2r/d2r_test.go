@@ -256,3 +256,41 @@ func TestVDFValues(t *testing.T) {
 		t.Errorf("vdfValues = %q, want %q", got, want)
 	}
 }
+
+// fakeSteam makes a folder that looks like Steam's D2R install: D2R.exe and
+// data\.build.config beside the chunk files, no .build.info.
+func fakeSteam(t *testing.T, dir string) string {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Join(dir, "data"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{Exe, filepath.Join("data", SteamBuildConfig), filepath.Join("data", "00-00000001.data")} {
+		if err := os.WriteFile(filepath.Join(dir, f), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func TestCheckSteam(t *testing.T) {
+	root := t.TempDir()
+	game := fakeSteam(t, filepath.Join(root, "steamapps", "common", "Diablo II Resurrected"))
+	if err := Check(game); err != nil {
+		t.Errorf("steam install: %v", err)
+	}
+	if got, err := Resolve(filepath.Join(root, "steamapps")); err != nil || got != game {
+		t.Errorf("Resolve = %q, %v", got, err)
+	}
+	// Without D2R.exe it's still not the game.
+	os.Remove(filepath.Join(game, Exe))
+	if err := Check(game); err == nil || !strings.Contains(err.Error(), "has no D2R.exe") {
+		t.Errorf("steam without D2R.exe: %v", err)
+	}
+	// Without .build.config it's a Battle.net folder missing its files.
+	game2 := fakeSteam(t, t.TempDir())
+	os.Remove(filepath.Join(game2, "data", SteamBuildConfig))
+	// (Linux tells data from Data, so the refusal names either.)
+	if err := Check(game2); err == nil || !(strings.Contains(err.Error(), ".build.info") || strings.Contains(err.Error(), "Data folder")) {
+		t.Errorf("steam without .build.config: %v", err)
+	}
+}

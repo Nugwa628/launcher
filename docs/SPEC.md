@@ -824,7 +824,8 @@ installed, but Play says it needs Windows. On Windows:
    registry's `Uninstall\Steam App 2536520`, then each Steam library's
    `steamapps\common` folder that its `appmanifest_2536520.acf` names), or the
    player chooses it. A folder counts when it holds `D2R.exe`, its `Data`
-   folder and `.build.info`; a chosen folder that doesn't is searched up to
+   folder and `.build.info`, or (Steam's static storage) `D2R.exe` and
+   `data\.build.config`; a chosen folder that doesn't is searched up to
    two folders down for one that does (a Steam library, `steamapps\common`).
 2. Until that folder is set and, with `modServer`, that server is installed
    (its `modArchive` exists), the launch page says what is missing in place

@@ -44,7 +44,8 @@ var ErrNoFolder = errors.New("choose your Diablo II: Resurrected folder in Setti
 
 // Check reports whether dir is a D2R install the client can read: D2R.exe,
 // its Data folder (the game's CASC storage) and .build.info beside them,
-// which names the installed build.
+// which names the installed build, or for Steam's install D2R.exe and
+// data\.build.config (Steam's static storage).
 func Check(dir string) error {
 	if dir == "" {
 		return ErrNoFolder
@@ -55,6 +56,11 @@ func Check(dir string) error {
 	if fi, err := os.Stat(filepath.Join(dir, Exe)); err != nil || fi.IsDir() {
 		return fmt.Errorf("%s has no %s: choose the folder Diablo II: Resurrected is installed in (Battle.net or Steam)", dir, Exe)
 	}
+	// Steam's install: its static storage is named by data\.build.config
+	// instead of .build.info.
+	if IsSteam(dir) {
+		return nil
+	}
 	if fi, err := os.Stat(filepath.Join(dir, "Data")); err != nil || !fi.IsDir() {
 		return fmt.Errorf("%s has no Data folder: repair Diablo II: Resurrected in Battle.net, or choose another folder", dir)
 	}
@@ -62,6 +68,21 @@ func Check(dir string) error {
 		return fmt.Errorf("%s has no .build.info: repair Diablo II: Resurrected in Battle.net, or choose another folder", dir)
 	}
 	return nil
+}
+
+// SteamBuildConfig is the file that marks Steam's static storage, under the
+// install's data folder, where a Battle.net install has .build.info.
+const SteamBuildConfig = ".build.config"
+
+// IsSteam reports whether dir holds Steam's static storage: data\.build.config
+// (the folder is "data" on Steam, "Data" on Battle.net; Windows doesn't care).
+func IsSteam(dir string) bool {
+	for _, d := range []string{"data", "Data"} {
+		if fi, err := os.Stat(filepath.Join(dir, d, SteamBuildConfig)); err == nil && !fi.IsDir() {
+			return true
+		}
+	}
+	return false
 }
 
 // searchDepth is how many folders down Resolve looks for the install under
