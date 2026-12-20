@@ -45,15 +45,23 @@ func (h *Host) SetTrace(on bool) {
 	}
 }
 
-// debug is WINEDEBUG for a game started now in p.
-func (h *Host) debug(p *Prefix) string {
+// debugOr is WINEDEBUG for a game started now: TraceDebug with trace on,
+// else def.
+func (h *Host) debugOr(def string) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
 	if h.trace {
 		return TraceDebug
 	}
-	return p.Debug
+	return def
+}
+
+// tracing reports whether Wine trace is on.
+func (h *Host) tracing() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.trace
 }
 
 // Prefix is the ready prefix, or ErrNotReady.
@@ -128,21 +136,23 @@ func Paths() launch.Paths {
 // A box's standard input and output file are handed to the Windows program
 // as they are natively: Wine gives a console program started without a
 // terminal the Unix ones as its own.
+//
+// A box with its own Prefix starts there, with the Wine that prefix needs
+// (see command).
 func (h *Host) Start(b launch.Box) error {
-	p, err := h.Prefix()
-	if err != nil {
-		return err
-	}
-
 	args, overrides := startArgs(b)
-	cmd := exec.Command(p.Runtime.Wine, append([]string{b.Exe}, args...)...)
-	cmd.Dir = b.Dir
 	// Wine hands the environment on to the game: an inherited D2UP_* login
 	// or a variable the box drops never reaches it, and the box's own login,
 	// if any, comes last.
 	parent := launch.Without(launch.WithoutD2UP(os.Environ()), b.Drop)
-	cmd.Env = append(Env(parent, p.Dir, h.debug(p), overrides...), b.Env...)
-	cmd.Stdout, cmd.Stderr = p.log(), p.log()
+	wine, env, log, err := h.command(b.Prefix, parent, overrides)
+	if err != nil {
+		return err
+	}
+	cmd := exec.Command(wine, append([]string{b.Exe}, args...)...)
+	cmd.Dir = b.Dir
+	cmd.Env = append(env, b.Env...)
+	cmd.Stdout, cmd.Stderr = log, log
 	if b.Stdin != "" {
 		// exec copies it into a pipe and closes the pipe after it.
 		cmd.Stdin = strings.NewReader(b.Stdin)

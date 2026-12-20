@@ -407,6 +407,34 @@
               </button>
             {/if}
           </div>
+          {#if d2r.supported && d2r.prefixNeeded}
+            <div class="flex items-center gap-4 border-b border-line py-4">
+              {@render row(
+                "Wine prefix for Resurrected",
+                d2r.prefix
+                  ? d2r.prefixError || `${d2r.prefix}${d2r.prefixChosen ? "" : " (found)"}`
+                  : d2r.prefixError ||
+                      "The Wine or Proton prefix Battle.net runs Diablo II: Resurrected in: the client checks you have started it there, and plays in it.",
+                false,
+              )}
+              {#if d2r.prefixChosen}
+                <button
+                  class="title flex shrink-0 items-center gap-2 rounded-[3px] border border-edge px-4 py-2 text-[12px] hover:border-muted"
+                  title="Forget the chosen prefix and find it again"
+                  onclick={() => app.findD2RPrefix()}
+                >
+                  Find
+                </button>
+              {/if}
+              <button
+                class="title flex shrink-0 items-center gap-2 rounded-[3px] border border-edge px-4 py-2 text-[12px] hover:border-muted"
+                title="The folder holding drive_c (for Proton, compatdata's pfx). Diablo II: Resurrected clients run in it."
+                onclick={() => app.chooseD2RPrefix()}
+              >
+                <Icon name="folder" size={14} /> {d2r.prefix ? "Change" : "Choose"}
+              </button>
+            </div>
+          {/if}
         {/if}
 
         <div class="flex items-center gap-4 border-b border-line py-4">

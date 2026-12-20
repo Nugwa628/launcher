@@ -11,3 +11,8 @@ func systemInstalls() []string {
 func steamRoots() []string {
 	return nil
 }
+
+// systemPrefixes finds nothing on macOS.
+func systemPrefixes() []string {
+	return nil
+}

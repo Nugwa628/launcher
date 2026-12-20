@@ -16,6 +16,7 @@ func TestLinuxInstalls(t *testing.T) {
 	for _, dir := range []string{
 		filepath.Join(home, ".wine", "drive_c"),
 		filepath.Join(home, "Games", "battlenet", "drive_c"),
+		filepath.Join(home, "Games", "Battle.net", "compatdata", "pfx", "drive_c"),
 		filepath.Join(lib, "steamapps", "compatdata", "4123456789", "pfx", "drive_c"),
 		filepath.Join(root, "media", "player", "WINDOWS"),
 	} {
@@ -24,11 +25,15 @@ func TestLinuxInstalls(t *testing.T) {
 		}
 	}
 
-	drives := globAll(append(prefixDrives(home, []string{lib}), filepath.Join(root, "media", "player", "*")))
-	got := onDrives(drives)
+	var drives []string
+	for _, p := range globAll(prefixPatterns(home, []string{lib})) {
+		drives = append(drives, filepath.Join(p, "drive_c"))
+	}
+	got := onDrives(append(drives, globAll([]string{filepath.Join(root, "media", "player", "*")})...))
 	for _, want := range []string{
 		filepath.Join(home, ".wine", "drive_c", "Program Files (x86)", FolderName),
 		filepath.Join(home, "Games", "battlenet", "drive_c", "Program Files (x86)", FolderName),
+		filepath.Join(home, "Games", "Battle.net", "compatdata", "pfx", "drive_c", "Program Files (x86)", FolderName),
 		filepath.Join(lib, "steamapps", "compatdata", "4123456789", "pfx", "drive_c", "Program Files", FolderName),
 		filepath.Join(root, "media", "player", "WINDOWS", "Program Files (x86)", FolderName),
 	} {
@@ -46,7 +51,7 @@ func TestLinuxInstalls(t *testing.T) {
 	if got := mountRoots("player"); !slices.Equal(got, []string{"/media/player/*", "/run/media/player/*", "/mnt/*"}) {
 		t.Errorf("mountRoots = %q", got)
 	}
-	if got := prefixDrives("", nil); len(got) != 0 {
-		t.Errorf("prefixDrives without a home = %q", got)
+	if got := prefixPatterns("", nil); len(got) != 0 {
+		t.Errorf("prefixPatterns without a home = %q", got)
 	}
 }

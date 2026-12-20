@@ -258,6 +258,9 @@ type Launch struct {
 	// GamePath, when set, is a host path as the client sees it, such as on
 	// Wine's drive Z:; nil passes paths on as they are.
 	GamePath func(string) string
+	// Prefix is the Wine prefix the client runs in on Linux (FindPrefix);
+	// "" for Windows.
+	Prefix string
 }
 
 // gamePath is host as the client sees it.
@@ -334,5 +337,6 @@ func (l Launch) Box() (launch.Box, error) {
 		Output:      l.Log,
 		NoConsole:   true,
 		Resurrected: true,
+		Prefix:      l.Prefix,
 	}, nil
 }

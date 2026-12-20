@@ -62,3 +62,8 @@ func steamRoots() []string {
 	}
 	return out
 }
+
+// systemPrefixes finds nothing on Windows, which needs no Wine prefix.
+func systemPrefixes() []string {
+	return nil
+}

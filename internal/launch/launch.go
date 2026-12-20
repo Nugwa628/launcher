@@ -68,6 +68,10 @@ type Box struct {
 	// than Diablo II's Game.exe: a starter running it under Wine gives it
 	// none of Game.exe's flags or DLL overrides.
 	Resurrected bool
+	// Prefix, when set, is the Wine prefix a starter running the box under
+	// Wine starts it in, with the Wine that prefix needs, rather than its
+	// own: the one Battle.net runs D2R in, for a D2R client on Linux.
+	Prefix string
 	// Started, when set, is told the process id once the box has started,
 	// before the Starter returns. A starter that can't tell leaves it be.
 	Started func(pid int)

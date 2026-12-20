@@ -9,9 +9,18 @@ import (
 // has no registry recording it: in a Wine prefix, or on a Windows drive
 // mounted here.
 func systemInstalls() []string {
+	var drives []string
+	for _, p := range systemPrefixes() {
+		drives = append(drives, filepath.Join(p, "drive_c"))
+	}
+	return onDrives(append(drives, globAll(mountRoots(os.Getenv("USER")))...))
+}
+
+// systemPrefixes is the Wine prefixes in the usual places, which Battle.net
+// may run D2R in.
+func systemPrefixes() []string {
 	home, _ := os.UserHomeDir()
-	drives := globAll(append(prefixDrives(home, steamLibraries(steamRoots())), mountRoots(os.Getenv("USER"))...))
-	return onDrives(drives)
+	return globAll(prefixPatterns(home, steamLibraries(steamRoots())))
 }
 
 // steamRoots is where Steam keeps its own folder on Linux: natively, as a
@@ -29,26 +38,25 @@ func steamRoots() []string {
 	}
 }
 
-// prefixDrives is patterns for the drive C: of the Wine prefixes Battle.net
-// is commonly run from: the default ~/.wine, Lutris's under ~/Games,
-// Bottles' (native and Flatpak), and Proton's in each of steamLibs, for
-// Battle.net added to Steam as a game of its own.
-func prefixDrives(home string, steamLibs []string) []string {
-	var prefixes []string
+// prefixPatterns is patterns for the Wine prefixes Battle.net is commonly
+// run from: the default ~/.wine; under ~/Games, Lutris's and umu's (a
+// prefix, or Proton's compatdata/pfx); Bottles' (native and Flatpak); and
+// Proton's in each of steamLibs, such as for Battle.net added to Steam as a
+// game of its own.
+func prefixPatterns(home string, steamLibs []string) []string {
+	var out []string
 	if home != "" {
-		prefixes = append(prefixes,
+		out = append(out,
 			filepath.Join(home, ".wine"),
 			filepath.Join(home, "Games", "*"),
+			filepath.Join(home, "Games", "*", "pfx"),
+			filepath.Join(home, "Games", "*", "compatdata", "pfx"),
 			filepath.Join(home, ".local", "share", "bottles", "bottles", "*"),
 			filepath.Join(home, ".var", "app", "com.usebottles.bottles", "data", "bottles", "bottles", "*"),
 		)
 	}
 	for _, lib := range steamLibs {
-		prefixes = append(prefixes, filepath.Join(lib, "steamapps", "compatdata", "*", "pfx"))
-	}
-	out := make([]string, len(prefixes))
-	for i, p := range prefixes {
-		out[i] = filepath.Join(p, "drive_c")
+		out = append(out, filepath.Join(lib, "steamapps", "compatdata", "*", "pfx"))
 	}
 	return out
 }
