@@ -30,7 +30,7 @@ type D2RFolder struct {
 	// Needed is set when one of the player's servers is played with a D2R
 	// client; Settings only shows the folder then.
 	Needed bool `json:"needed"`
-	// Supported is false on macOS and Linux, where D2R doesn't run.
+	// Supported is false on macOS, where D2R clients don't run.
 	Supported bool   `json:"supported"`
 	Path      string `json:"path"`
 	// Error is what's wrong with Path, or that there is none.
@@ -139,7 +139,7 @@ func (m *Manager) d2rBlocked(ctx context.Context, p *spec.Profile) (problem, fix
 func (m *Manager) d2rUnsupported(ctx context.Context, p *spec.Profile) error {
 	if p.D2R.ModServer != "" {
 		if mp, err := m.Profile(ctx, p.D2R.ModServer); err == nil {
-			return unsupportedError(fmt.Sprintf("%s using Resurrected can only be played on Windows", mp.Name))
+			return unsupportedError(fmt.Sprintf("%s using Resurrected can't be played on macOS", mp.Name))
 		}
 	}
 	return d2r.ErrUnsupported
@@ -173,7 +173,9 @@ func (m *Manager) loginID(ctx context.Context, p *spec.Profile, id string) strin
 
 // playD2R starts a D2R server's client: signed in with a fresh ticket from
 // the login service, with the player's D2R install and the mod's archive.
-// It needs no registry values, so it runs alongside any Game.exe boxes.
+// It needs no registry values, so it runs alongside any Game.exe boxes. On
+// Linux it runs under Wine, in the same prefix as the game, and is given
+// its paths on Wine's drive Z:.
 func (m *Manager) playD2R(ctx context.Context, p *spec.Profile, id, base string) error {
 	if !d2rSupported() {
 		return m.d2rUnsupported(ctx, p)
@@ -183,6 +185,12 @@ func (m *Manager) playD2R(ctx context.Context, p *spec.Profile, id, base string)
 	}
 	if p.Auth == nil {
 		return errors.New("this server has no login service")
+	}
+	if h := m.wineHost(); h != nil {
+		if !h.Ready(ctx) {
+			return ErrWineNotReady
+		}
+		h.SetTrace(m.WineTrace())
 	}
 
 	login := m.loginID(ctx, p, id)
@@ -197,6 +205,9 @@ func (m *Manager) playD2R(ctx context.Context, p *spec.Profile, id, base string)
 		Realm:  p.Auth.Realm,
 		Tunnel: p.Auth.Tunnel,
 		Log:    filepath.Join(dir, D2RLog),
+		// The client reads these itself, so under Wine they're Windows
+		// paths.
+		GamePath: m.launcher.Paths().ToGame,
 	}
 	if p.D2R.ModServer != "" {
 		l.ModArchive = m.modArchive(p)

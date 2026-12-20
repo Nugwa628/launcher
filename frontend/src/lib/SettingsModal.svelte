@@ -391,7 +391,7 @@
             {@render row(
               "Diablo II: Resurrected folder",
               !d2r.supported
-                ? "Diablo II: Resurrected runs on Windows only, so servers played with it can't be played here."
+                ? "Servers played with Diablo II: Resurrected can't be played on macOS."
                 : d2r.path
                   ? d2r.error || d2r.path
                   : "Where Diablo II: Resurrected is installed, by Battle.net or Steam, for servers played with a D2R client. It is only read, never changed.",

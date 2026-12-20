@@ -12,11 +12,14 @@ import (
 	"testing"
 
 	"github.com/diablo2org/launcher/internal/d2r"
+	"github.com/diablo2org/launcher/internal/launch"
 	"github.com/diablo2org/launcher/internal/spec"
+	"github.com/diablo2org/launcher/internal/wine"
 )
 
 // withD2R adds a D2R client server for the harness's server, which is its
-// mod server, with the same login service, and pretends this is Windows.
+// mod server, with the same login service, and pretends D2R clients run
+// here.
 // It returns the player's fake D2R install.
 func withD2R(t *testing.T, h *harness) string {
 	t.Helper()
@@ -189,6 +192,38 @@ func TestD2RPlay(t *testing.T) {
 		t.Errorf("Game.exe boxes = %+v", h.started)
 	}
 
+	// Under Wine (Linux): not before Wine is set up, and then with its paths
+	// on Wine's drive Z:.
+	h.m.SetWine(&wine.Host{Setup: wine.Setup{Manager: wine.Manager{Dir: t.TempDir()}}})
+	h.started = nil
+	if err := h.m.Play(ctx, "slash-d2r"); !errors.Is(err, ErrWineNotReady) || len(h.started) != 0 {
+		t.Errorf("Play before Wine is set up = %v, started %d", err, len(h.started))
+	}
+	h.m.SetWine(nil)
+	h.m.launcher = launch.NewWithPaths(&fakeRegistry{values: map[string]string{}}, func(b launch.Box) error {
+		h.started = append(h.started, b)
+		return nil
+	}, wine.Paths())
+	if err := h.m.Play(ctx, "slash-d2r"); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.started) != 1 {
+		t.Fatalf("started %d boxes under Wine", len(h.started))
+	}
+	b = h.started[0]
+	for _, want := range []string{
+		"D2R_GAME=" + wine.WinPath(game),
+		"D2R_MOD_MPQ=" + wine.WinPath(mod),
+		"D2R_CLASSIC_DIR=" + wine.WinPath(filepath.Join(h.base, "slash")),
+	} {
+		if !slices.Contains(b.Env, want) {
+			t.Errorf("env under Wine %q lacks %s", b.Env, want)
+		}
+	}
+	if b.Exe != filepath.Join(dir, "d2r-client.exe") || b.Output != filepath.Join(dir, D2RLog) || !b.Resurrected {
+		t.Errorf("box under Wine = %+v", b)
+	}
+
 	// Logging out of either logs out of both.
 	if err := h.m.LogOut("slash-d2r"); err != nil {
 		t.Fatal(err)
@@ -198,7 +233,7 @@ func TestD2RPlay(t *testing.T) {
 	}
 }
 
-// On macOS and Linux a D2R server is shown but can't be played.
+// On macOS a D2R server is shown but can't be played.
 func TestD2RUnsupported(t *testing.T) {
 	h := newHarness(t)
 	withD2R(t, h)
@@ -208,7 +243,7 @@ func TestD2RUnsupported(t *testing.T) {
 	if err := h.m.Update(ctx, "slash-d2r", false, nil); err != nil {
 		t.Fatal(err)
 	}
-	if st := h.m.Status(ctx, "slash-d2r"); st.Blocked != "Slash using Resurrected can only be played on Windows" || st.Fix != "" {
+	if st := h.m.Status(ctx, "slash-d2r"); st.Blocked != "Slash using Resurrected can't be played on macOS" || st.Fix != "" {
 		t.Errorf("status = %+v", st)
 	}
 	if err := h.m.Play(ctx, "slash-d2r"); !errors.Is(err, d2r.ErrUnsupported) {
